@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dime-transaction-email-pipeline"
+version = "0.1.0"
+description = "ELT pipeline: Dime trade-confirmation emails -> decrypted PDFs -> parsed trades in PostgreSQL"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "pikepdf>=8.0",
+    "pdfplumber>=0.10",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
