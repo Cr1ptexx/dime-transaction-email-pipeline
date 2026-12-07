@@ -27,3 +27,6 @@ venv/
 .pytest_cache/
 build/
 dist/
+
+# editor — personal settings
+.vscode/

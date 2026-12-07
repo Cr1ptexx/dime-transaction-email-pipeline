@@ -55,13 +55,18 @@ raw_emails  (1) ──────< (0..n)  transactions
 | `transactions` | การซื้อขาย 1 รายการ | มี foreign key กลับไป `raw_emails` · กันซ้ำด้วย `source_ref` |
 
 - อีเมล 1 ฉบับอาจมีหลายรายการ หรือไม่มีเลย (parse ไม่ผ่าน) → ความสัมพันธ์ 1 ต่อ 0..n
-- ทางเลือก: แยกไว้ใน schema `dime.*` เพื่อให้เห็นชัดว่าข้อมูลส่วนไหนเป็นของ pipeline เมื่ออยู่ DB เดียวกับ Polyfi — *ยังไม่ตัดสินใจ*
+- **ตารางทั้งหมดอยู่ใน schema `dime` (ตัดสินใจ 7 ธ.ค.)** เช่น `dime.raw_emails`, `dime.transactions` · เหตุผล:
+  - กันชื่อชนเมื่ออยู่ DB เดียวกับ Polyfi (Polyfi อาจมี `transactions` ของตัวเอง)
+  - เห็นชัดว่าตารางไหนเป็นของ pipeline
+  - คุมสิทธิ์ตามสัญญาได้: Polyfi ได้แค่ `USAGE` + `SELECT` บน `dime` → อ่านได้ เขียนไม่ได้
+  - migration สร้างด้วย `CREATE SCHEMA IF NOT EXISTS dime` · ใน SQL เขียนชื่อเต็ม `dime.<table>` ไม่พึ่ง `search_path`
 
 ### `raw_emails` — คอลัมน์ที่ต้องมี (ร่าง, DDL ยังไม่เขียน)
 
 | คอลัมน์ | ใช้ทำอะไร |
 |---|---|
-| `message_id` | ID จาก Gmail · unique · ใช้กับ `ON CONFLICT` · ใช้ดึงต้นฉบับกลับมาตอนประมวลผลซ้ำ |
+| `id` | primary key (surrogate key) · `BIGINT GENERATED ALWAYS AS IDENTITY` · ใช้ภายใน DB และให้ `transactions` อ้างอิง |
+| `message_id` | ID จาก Gmail (natural key) · `NOT NULL UNIQUE` · ใช้กับ `ON CONFLICT` · ใช้ดึงต้นฉบับกลับมาตอนประมวลผลซ้ำ |
 | `thread_id` | ID ของ thread ใน Gmail · ช่วย debug |
 | `received_at` | เวลาที่อีเมลเข้า (`TIMESTAMPTZ`) |
 | `sender`, `subject` | กรอง + debug · ไม่มีข้อมูลส่วนตัว |
@@ -75,6 +80,9 @@ raw_emails  (1) ──────< (0..n)  transactions
 
 **ตัดออกโดยตั้งใจ:** `body`, `pdf_attachment`, header อื่น (`To:`, `Received:` ฯลฯ) — ดูข้อ 10
 
+- **ทำไมมีทั้ง `id` และ `message_id` (ตัดสินใจ 7 ธ.ค.)**: `id` สั้น query ง่าย และ foreign key ใน `transactions` เล็กกว่าการอ้างอิงด้วยสตริง · แต่ `id` เป็นแค่เลขภายใน DB ล้าง DB แล้วดึงใหม่จะได้เลขใหม่ → การกันซ้ำและการดึงต้นฉบับซ้ำต้องใช้ `message_id` เสมอ (`ON CONFLICT (message_id)` ไม่ใช่ `(id)`)
+  - ใช้ `IDENTITY` แทน `SERIAL` เพราะเป็นมาตรฐาน SQL · `ALWAYS` กันการใส่ `id` เองโดยไม่ตั้งใจ
+  - `id` **กระโดดได้** (เช่น 1, 2, 3, 47): `INSERT ... ON CONFLICT DO NOTHING` ที่ชนแถวเดิมก็ใช้เลขจาก sequence ไปแล้ว เป็นพฤติกรรมปกติของ Postgres · ห้ามใช้ `id` นับจำนวนอีเมล
 - ไม่เก็บ `attachmentId` ของ Gmail เป็นตัวอ้างอิงถาวร เพราะ ID นี้อาจไม่คงที่ระหว่างการเรียก API แต่ละครั้ง → ตอนดึงซ้ำให้ดึง message แล้วหา part จาก `attachment_filename` + เทียบ `attachment_sha256`
 - ยังต้องตัดสินใจตอนเขียน DDL: 1 อีเมลมี PDF ได้กี่ไฟล์ (ถ้ามากกว่า 1 → แยกตาราง attachment) · `parse_status` ใช้ enum หรือ `TEXT` + `CHECK` · บังคับด้วย `CHECK` ไหมว่า `failed` ต้องมี `parse_error`
 
@@ -192,7 +200,6 @@ pending ──► parsed
 - รหัส PDF ของ Dime ตั้งจากอะไร
 - อีเมล 1 ฉบับมี PDF ได้กี่ไฟล์ (ตัดสินว่าต้องแยกตาราง attachment ไหม)
 - PDF ของ Dime เป็นข้อความหรือรูปภาพ (ตัดสินว่าต้อง OCR ไหม)
-- ใช้ schema `dime.*` แยกหรือไม่
 - เกณฑ์เช็กซ้ำกับรายการที่กรอกเอง (symbol, ประเภท, จำนวน, วันที่) ต้องคลาดเคลื่อนได้แค่ไหน
 - ส่วนหัวเอกสารพิมพ์อัตราแลกเปลี่ยนไว้หรือไม่
 - pdfplumber ดึงช่องที่มี USD/THB ซ้อนกันออกมาเรียงแบบไหน (ต้องดูจากข้อความที่ดึงจริง)
