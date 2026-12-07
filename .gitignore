@@ -6,7 +6,17 @@ token.json
 # real emails / statements — never commit
 samples/private/
 *.eml
+*.pdf
 data/
+# synthetic fixtures (fake names, fake password) are the only exception
+!tests/fixtures/**/*.eml
+!tests/fixtures/**/*.pdf
+
+# database dumps / logs — may contain real data
+*.dump
+*.backup
+dumps/
+*.log
 
 # python
 __pycache__/
