@@ -1,13 +1,8 @@
-"""Step 1 — Decrypt password-protected Dime PDF statements, in memory.
-
-TODO(Achi): implement `decrypt_pdf`. Spec: docs/tasks/01-decrypt.md
-Tests that define "done": tests/test_decrypt.py
-"""
-
 from __future__ import annotations
 
 from enum import Enum
-
+import pikepdf
+import io
 
 class DecryptFailure(str, Enum):
     """Reason codes stored with parse_status = 'failed'."""
@@ -35,4 +30,17 @@ def decrypt_pdf(data: bytes, password: str) -> bytes:
     - encrypted + empty password    -> DecryptError(MISSING_PASSWORD)
     - not a readable PDF            -> DecryptError(NOT_A_PDF)
     """
-    raise NotImplementedError("Achi: implement me — see docs/tasks/01-decrypt.md")
+    newData = io.BytesIO(data)
+    try:
+        with pikepdf.open(newData , password = password) as pdf:
+            val = io.BytesIO()
+            pdf.save(val)
+            return val.getvalue()
+    except pikepdf.PasswordError as e:
+        if not password:
+            raise DecryptError(DecryptFailure.MISSING_PASSWORD) from e
+        else:
+            raise DecryptError(DecryptFailure.WRONG_PASSWORD) from e
+    except pikepdf.PdfError as e:
+        raise DecryptError(DecryptFailure.NOT_A_PDF) from e
+
