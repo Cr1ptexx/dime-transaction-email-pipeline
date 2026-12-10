@@ -76,6 +76,7 @@ def validate_confirmation(parsed: ParsedConfirmation) -> None:
     h = half_step
     POSITIVE = ("units", "unit_price", "gross_usd", "gross_thb", "total_usd", "total_thb")
     NON_NEGATIVE = ("fee_usd", "fee_thb", "wht_usd", "wht_thb")
+    buys  = [t.total_thb for t in parsed.trades if t.transaction_type == "BUY"]
     sells = [t.total_thb for t in parsed.trades if t.transaction_type == "SEL"]
     fees  = [t.fee_thb   for t in parsed.trades]
     whts  = [t.wht_thb   for t in parsed.trades]
@@ -128,6 +129,10 @@ def validate_confirmation(parsed: ParsedConfirmation) -> None:
             tol = abs(b)*h(a) + abs(a)*h(b) + h(c)
             _require(_close(a*b, c, tol), ValidationFailure.FX_MISMATCH, f"row={i} field=fee_thb")
     #validate V6-V9
+    computed = sum(buys , Decimal(0))
+    tol = h(s.total_buy) + sum((h(x) for x in buys) , Decimal(0))
+    _require(_close(computed, s.total_buy, tol),
+             ValidationFailure.SUMMARY_MISMATCH, "summary field=total_buy")
     computed = sum(sells , Decimal(0))
     tol = h(s.total_sell) + sum((h(x) for x in sells) , Decimal(0))
     _require(_close(computed, s.total_sell, tol),
