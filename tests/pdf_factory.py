@@ -66,7 +66,7 @@ class FakeTrade:
 
 @dataclass(frozen=True, kw_only=True)
 class FakeSummary:
-    total_buy: str = "4,950.00"
+    total_buy: str = "4,955.28"   # = total_thb of the BUY row (net, incl. fee), like real statements
     total_sell: str = "0.00"
     total_fee_ex_vat: str = "4.93"
     discount: str = "0.00"

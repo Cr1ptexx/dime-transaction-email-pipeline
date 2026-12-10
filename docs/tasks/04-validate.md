@@ -1,7 +1,7 @@
 # โจทย์ 4 — Validate ข้อมูลก่อนโหลด (เจ้าของเขียนเอง)
 
 ไฟล์ที่ต้องเขียน: `src/dime_transaction_email_pipeline/validate.py` → `half_step` และ `validate_confirmation`
-นิยามของ "เสร็จ": `python -m pytest tests/test_validate.py -v` ผ่าน 40 เคส ข้าม 1 (Total Buy) **โดยไม่แก้ test** + ลองกับ PDF จริงบนเครื่อง (decrypt → parse → validate) แล้วไม่ล้ม
+นิยามของ "เสร็จ": `python -m pytest tests/test_validate.py -v` ผ่านครบ 42 เคส **โดยไม่แก้ test** + ลองกับ PDF จริงบนเครื่อง (decrypt → parse → validate) แล้วไม่ล้ม
 
 > test สร้าง `ParsedConfirmation` ตรง ๆ จาก Decimal ไม่ผ่าน PDF → รันเร็ว และไม่ต้องรอ parser · ข้อมูลทุกตัวเป็นค่าสังเคราะห์ (ACME/WIDG, FX 33.0000)
 
@@ -50,7 +50,7 @@ parse_confirmation ──► validate_confirmation ──► load (+ เช็�
 | V3 | units × unit_price ≈ gross_usd | `ROW_ARITHMETIC_MISMATCH` | `row=n field=gross_usd` |
 | V4 | BUY: gross + fee − wht ≈ total · **SEL: gross − fee − wht ≈ total** (เช็ก USD ก่อน THB) | `ROW_ARITHMETIC_MISMATCH` | `row=n field=total_usd` / `total_thb` |
 | V5 | ถ้ามี FX: gross_usd × rate ≈ gross_thb แล้ว fee_usd × rate ≈ fee_thb · ไม่มี FX → ข้าม (parser ล้มด้วย `MISSING_FX` ไปก่อนแล้ว การข้ามตรงนี้กันแค่กรณีเรียกฟังก์ชันตรง ๆ ด้วย `None`) | `FX_MISMATCH` | `row=n field=gross_thb` / `fee_thb` |
-| V6 | Σ total_thb ของแถว SEL ≈ `total_sell` (ไม่มี SEL → ต้องเป็น 0) · **ยังไม่เช็ก `total_buy`** | `SUMMARY_MISMATCH` | `summary field=total_sell` |
+| V6 | Σ total_thb ของแถว BUY ≈ `total_buy` แล้ว Σ total_thb ของแถว SEL ≈ `total_sell` (ไม่มีแถวประเภทนั้น → ต้องเป็น 0) | `SUMMARY_MISMATCH` | `summary field=total_buy` / `total_sell` |
 | V7 | total_fee_ex_vat − discount ≈ fee_after_discount | `SUMMARY_MISMATCH` | `summary field=fee_after_discount` |
 | V8 | fee_after_discount + vat ≈ Σ fee_thb | `SUMMARY_MISMATCH` | `summary field=vat` |
 | V9 | Σ wht_thb ≈ `wht` | `SUMMARY_MISMATCH` | `summary field=wht` |
@@ -60,10 +60,10 @@ parse_confirmation ──► validate_confirmation ──► load (+ เช็�
 ## ที่มาของกฎ (ยืนยันกับเอกสารจริงแค่ไหน)
 
 - **SEL ใช้ gross − fee** ยืนยันกับเอกสาร SEL จริง 9 ธ.ค. · BUY ใช้ gross + fee จากเอกสาร BUY
-- **Total Sell = ยอดสุทธิ (total_thb)** ไม่ใช่ gross · ยืนยันกับ SEL จริง
+- **Total Sell = ยอดสุทธิ (total_thb)** ไม่ใช่ gross · ยืนยันกับ SEL จริง · **Total Buy = ยอดสุทธิเหมือนกัน** · ยืนยันกับ BUY จริง 11 ธ.ค.
 - **V8 คลาดได้ 0.01** เพราะ Dime ปัดเศษ fee ก่อน VAT และ VAT แยกกัน (ยังไม่รู้ว่าปัดแบบไหน ปัดปกติหรือปัดขึ้น) · tolerance ตามกฎครอบไว้แล้ว
 - **ไม่เช็กวันที่** เพราะคอลัมน์นั้นเป็น Settlement Date (T+1) อยู่ในอนาคตได้ตามปกติ
-- **ยังไม่ยืนยัน**: Total Buy เป็นยอดสุทธิหรือ gross (test ถูก skip ไว้) · หลาย order ในฉบับเดียว · Discount ≠ 0 · REW/EXC/EXP · BUY ที่มี wht ≠ 0
+- **ยังไม่ยืนยัน**: หลาย order ในฉบับเดียว · Discount ≠ 0 · REW/EXC/EXP · BUY ที่มี wht ≠ 0
 - ถ้าเจอเอกสารจริงที่ถูกต้องแต่ล้ม → **อย่าขยาย tolerance มั่ว ๆ** กลับมาดูว่าสมมติฐานข้อไหนผิด แล้วบันทึกใน design-concept
 
 ## กติกา

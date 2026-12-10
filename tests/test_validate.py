@@ -224,9 +224,14 @@ def test_v6_no_sell_rows_needs_zero_total_sell():
     assert_fails(doc(summary=summary), ValidationFailure.SUMMARY_MISMATCH, "summary field=total_sell")
 
 
-@pytest.mark.skip(reason="รอยืนยันกับ PDF BUY จริงว่า Total Buy = total_thb (สุทธิ) หรือ gross_thb")
 def test_v6_total_buy_matches_buy_rows():
+    # confirmed on a real BUY statement (11 Dec): Total Buy = sum of BUY total_thb (net)
     summary = replace(BUY_SUMMARY, total_buy=D("1.00"))
+    assert_fails(doc(summary=summary), ValidationFailure.SUMMARY_MISMATCH, "summary field=total_buy")
+
+
+def test_v6_total_buy_is_net_not_gross():
+    summary = replace(BUY_SUMMARY, total_buy=BUY.gross_thb)  # gross would be the wrong formula
     assert_fails(doc(summary=summary), ValidationFailure.SUMMARY_MISMATCH, "summary field=total_buy")
 
 
