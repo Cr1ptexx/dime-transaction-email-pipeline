@@ -118,10 +118,18 @@ def test_tax_fx_rate_and_date():
     assert c.tax_fx_date == date(2026, 3, 3)  # from the English line, not the Thai (B.E.) one
 
 
-def test_missing_fx_block_is_allowed():
-    c = parse_confirmation_text(make_dime_text(fx=None))
-    assert c.tax_fx_rate is None
-    assert c.tax_fx_date is None
+def test_missing_fx_block():
+    # every real statement prints the FX line: not finding it means the layout changed
+    err = parse_err(make_dime_text(fx=None))
+    assert err.reason is ParseFailure.MISSING_FX
+    assert err.detail == "field=tax_fx_rate"
+
+
+def test_missing_fx_date():
+    text = "\n".join(l for l in make_dime_text().splitlines() if "as of" not in l)
+    err = parse_err(text)
+    assert err.reason is ParseFailure.MISSING_FX
+    assert err.detail == "field=tax_fx_date"
 
 
 def test_header_date_line_is_not_an_order():

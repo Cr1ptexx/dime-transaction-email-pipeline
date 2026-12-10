@@ -20,6 +20,7 @@ class ParseFailure(str, Enum):
     UNKNOWN_TRANSACTION_TYPE = "unknown_transaction_type"
     UNSUPPORTED_CURRENCY = "unsupported_currency"    # trade currency is not USD
     MISSING_SUMMARY = "missing_summary"              # summary block (THB totals) not found
+    MISSING_FX = "missing_fx"                        # "THB/USD = ..." or its "as of" date not found
 
 
 class ParseError(Exception):
@@ -243,6 +244,10 @@ def _parse_fx(lines):
                 fx_date = date(int(year) , MONTHS[month_name], int(day))
             except (KeyError , ValueError):
                 raise ParseError(ParseFailure.MALFORMED_ROW, "field=tax_fx_date") from None
+    if rate is None:
+        raise ParseError(ParseFailure.MISSING_FX, "field=tax_fx_rate")
+    if fx_date is None:
+        raise ParseError(ParseFailure.MISSING_FX, "field=tax_fx_date")
     return rate, fx_date
 
 def parse_confirmation(pdf_bytes: bytes) -> ParsedConfirmation:

@@ -52,7 +52,7 @@ decrypted PDF bytes ──parse_confirmation──► pdfplumber ──text─�
 | Currency ไม่ใช่ `USD` | `ParseError(UNSUPPORTED_CURRENCY)` |
 | ไม่เจอบล็อกสรุปยอด | `ParseError(MISSING_SUMMARY)` |
 | `THB/USD = 33.0000` + บรรทัด `... as of 15 January 2026` | `tax_fx_rate=Decimal("33.0000")`, `tax_fx_date=date(2026, 1, 15)` (อ่านบรรทัดอังกฤษ ค.ศ. ไม่ต้องแปลง พ.ศ.) |
-| ไม่มีบรรทัด FX | ผ่านได้ `tax_fx_rate=None`, `tax_fx_date=None` |
+| ไม่มีบรรทัด `THB/USD` หรือบรรทัด `as of` | `ParseError(MISSING_FX, "field=tax_fx_rate")` / `"field=tax_fx_date"` — **เปลี่ยน 10 ธ.ค.** เดิมให้ผ่านเป็น `None` แต่เอกสารจริงทุกฉบับมี FX และ FX เป็นตัวเดียวที่ตรวจค่า THB ของแถว BUY ได้ หาไม่เจอ = layout เปลี่ยน ห้ามผ่านเงียบ |
 
 ## กติกา
 - เก็บค่า**ตามที่ Dime พิมพ์** ห้ามคำนวณใหม่แทน ห้ามปัดเศษ · ตรวจว่าตัวเลขสัมพันธ์กันไหมเป็นงานของ Validate (โจทย์ 4) ไม่ใช่ parser
