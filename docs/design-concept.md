@@ -135,9 +135,29 @@ pending ──► parsed
 
 ## 8. Load
 
-- SQL ส่งค่าเป็น **parameter** เสมอ ห้ามต่อ string เอง (กัน SQL injection)
-- `INSERT ... ON CONFLICT (...) DO NOTHING` → รันซ้ำไม่เกิดแถวซ้ำ
+### ตาราง `transactions` (migration 002, 11 ธ.ค.)
+
+- 1 แถว = 1 order · อีเมล 1 ฉบับมีได้หลาย order → `raw_email_id` เป็น foreign key ไป `raw_emails(id)` ไม่ใส่ UNIQUE
+- `source_ref` = order_id · `TEXT NOT NULL UNIQUE` · เป็นรหัส ไม่ใช่ตัวเลขที่เอาไปคำนวณ เก็บเป็น TEXT กันเลข 0 นำหน้าหาย
+- ตัวเลขทุกช่องใช้ `NUMERIC` ไม่กำหนด scale → เก็บตามที่ Dime พิมพ์ ไม่ปัด · `NUMERIC(20,2)` จะปัดราคา 4 ทศนิยมเงียบ ๆ, `BIGINT` จะปัดหุ้นเศษส่วนเป็นจำนวนเต็ม
+- `tax_fx_rate` / `tax_fx_date` ใส่ทุกแถว ถึงจะซ้ำในฉบับเดียวกัน → Polyfi อ่านแถวเดียวรู้เลยว่า THB คิดจากอัตราไหน ไม่ต้อง join
+- ไม่เก็บกล่องสรุปหน้า 2 · ใช้ตรวจตอน validate แล้ว และคำนวณจากแถวได้อีก
+- มี CHECK ซ้ำกับ validate (type BUY/SEL, currency USD, ค่า > 0 / ≥ 0, FX NOT NULL) · validate กันแค่ข้อมูลที่มาทาง pipeline ส่วน CHECK กันทุกทางที่เข้าตารางได้ (สคริปต์อื่น, insert มือ, orchestrator ลืมเรียก validate) · ตารางคือสัญญากับ Polyfi ต้องจริงเสมอ
+- index บน `raw_email_id` เพราะ Postgres ไม่สร้างให้ foreign key เอง · ข้อมูลน้อยยังไม่จำเป็น แต่ใส่ไว้ตามหลัก
+- migration = ประวัติการเปลี่ยนโครงสร้างของทั้ง DB ไม่ใช่ของตารางเดียว · รันไปแล้วห้ามแก้ อยากเปลี่ยนให้เขียนไฟล์ใหม่
+
+### `load_transactions(conn, raw_email_id, parsed) -> LoadOutcome`
+
+- map `ParsedTrade` → คอลัมน์: `order_id` → `source_ref` · FX จากระดับเอกสารคัดลอกลงทุกแถว · `raw_email_id` มาจากพารามิเตอร์
+- ผล 3 แบบ: `INSERTED` (มีแถวใหม่อย่างน้อย 1) · `ALREADY_LOADED` (ทุกแถวมีแล้วจากอีเมลเดียวกัน = รันซ้ำ) · `POSSIBLE_DUPLICATE` (มี order ชนกับอีเมลอื่น)
+- เช็กก่อน insert ด้วย `SELECT ... WHERE source_ref = ANY(...)` · `ON CONFLICT DO NOTHING` บอกได้แค่ว่าชน ไม่บอกว่าชนกับอีเมลไหน
+- ชนกับอีเมลอื่น → ไม่ insert อะไรเลยจากฉบับนั้น · ให้เราตัดสินทั้งฉบับทีเดียว ไม่ต้องไล่ดูว่าแถวไหนเข้าไปแล้ว
+- ยังใส่ `ON CONFLICT (source_ref) DO NOTHING` ไว้เป็นตาข่ายชั้นสุดท้าย
+- ไม่ commit · ไม่แตะ `parse_status` · error จาก DB ปล่อยออกไป → orchestrator เป็นคน commit / rollback และตั้งสถานะ
 - **1 DB transaction ต่ออีเมล 1 ฉบับ** → พังกลางทางก็ rollback ทั้งฉบับ ไม่มีรายการครึ่ง ๆ กลาง ๆ
+- SQL ส่งค่าเป็น parameter เสมอ ห้ามต่อ string เอง (กัน SQL injection)
+
+**สมมติฐาน (ยังไม่ยืนยัน):** order_id ของ Dime ไม่ซ้ำข้ามเอกสาร · เห็นมาแค่ 2 ฉบับ ถ้าซ้ำได้ต้องเปลี่ยน `source_ref` เป็นค่าผสม
 
 ## 9. ตัวเลขเงิน
 
