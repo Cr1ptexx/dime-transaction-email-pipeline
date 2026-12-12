@@ -1,4 +1,4 @@
-"""Spec for docs/tasks/04-validate.md. Synthetic data only (no values from real statements)."""
+"""Tests for validate_confirmation. Synthetic data only (no values from real statements)."""
 
 from __future__ import annotations
 

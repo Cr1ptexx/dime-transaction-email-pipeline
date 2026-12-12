@@ -1,5 +1,4 @@
-"""Spec for step 1 (decrypt). Make these pass — don't edit them to pass.
-Add your own cases at the bottom."""
+"""Tests for decrypt_pdf: in-memory decryption and its failure reasons. Synthetic PDFs only."""
 
 from __future__ import annotations
 
@@ -100,5 +99,3 @@ def test_writes_nothing_to_disk(tmp_path, monkeypatch):
 
     assert os.listdir(tmp_path) == []
 
-
-# --- your own cases below ---------------------------------------------------

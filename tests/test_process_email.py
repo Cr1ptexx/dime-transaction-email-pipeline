@@ -1,4 +1,4 @@
-"""Spec for docs/tasks/06-orchestrator.md: process_email (runs ONE email through every stage).
+"""Tests for process_email (runs ONE email through every stage).
 
 Needs the Postgres from docker-compose with migrations/001 AND 002 applied.
 If the DB is not reachable, or the tables do not exist yet, every test here is
@@ -43,7 +43,7 @@ BOTH_SUMMARY = FakeSummary(
 SAFE_ERROR = re.compile(r"^[a-z_]+( (row|field)=\S+)*$")
 
 
-# --- fixtures / helpers (setup — given) ------------------------------------
+# --- fixtures / helpers --------------- ------------------------------------
 
 def _database_url() -> str | None:
     """Build the URL from POSTGRES_* only, so the tests don't need the PDF password."""

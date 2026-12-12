@@ -1,4 +1,4 @@
-"""Spec for docs/tasks/03-parse.md. Synthetic data only (tests/pdf_factory.py)."""
+"""Tests for the Dime confirmation parser. Synthetic data only (tests/pdf_factory.py)."""
 
 from __future__ import annotations
 

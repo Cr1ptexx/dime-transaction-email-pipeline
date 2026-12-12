@@ -34,8 +34,9 @@ Extract email → Load raw (raw_emails: metadata + sha256) → Decrypt PDF → P
 - ประมวลผลซ้ำ → ดึงอีเมลจาก Gmail อีกครั้งด้วย `message_id` → เทียบ sha256 ว่าเป็นไฟล์เดิม → ทำต่อตามปกติ
 
 - ทุกขั้นที่พังต้องบันทึกสถานะ + สาเหตุ **ห้ามข้ามเงียบ**
-- รายการที่สงสัยว่าซ้ำ → `possible_duplicate` ให้เจ้าของยืนยัน **ห้ามลบเอง**
+- รายการที่สงสัยว่าซ้ำ → `possible_duplicate` ให้คนตรวจยืนยัน **ห้ามลบเอง**
 - Scheduler สั่งรันทั้งหมด · รันซ้ำกี่รอบผลต้องเท่าเดิม (idempotent)
+- รายละเอียด Validate อยู่ข้อ 12 · ใครร้อยขั้นและใคร commit อยู่ข้อ 13
 - จำว่าดึงอีเมลถึงฉบับไหนแล้ว (incremental) ไม่ดึงทั้งกล่องทุกรอบ
 
 > "scan file" กับ "parse data" รวมเป็นขั้น Parse เดียว: pdfplumber ดึงข้อความ แล้ว regex แยกฟิลด์ · ไม่ใช้ OCR ตราบใดที่ PDF ของ Dime เป็นข้อความ (ยืนยันเมื่อได้ตัวอย่างจริง)
@@ -55,13 +56,13 @@ raw_emails  (1) ──────< (0..n)  transactions
 | `transactions` | การซื้อขาย 1 รายการ | มี foreign key กลับไป `raw_emails` · กันซ้ำด้วย `source_ref` |
 
 - อีเมล 1 ฉบับอาจมีหลายรายการ หรือไม่มีเลย (parse ไม่ผ่าน) → ความสัมพันธ์ 1 ต่อ 0..n
-- **ตารางทั้งหมดอยู่ใน schema `dime` (ตัดสินใจ 7 ธ.ค.)** เช่น `dime.raw_emails`, `dime.transactions` · เหตุผล:
+- **ตารางทั้งหมดอยู่ใน schema `dime`** เช่น `dime.raw_emails`, `dime.transactions` · เหตุผล:
   - กันชื่อชนเมื่ออยู่ DB เดียวกับ Polyfi (Polyfi อาจมี `transactions` ของตัวเอง)
   - เห็นชัดว่าตารางไหนเป็นของ pipeline
   - คุมสิทธิ์ตามสัญญาได้: Polyfi ได้แค่ `USAGE` + `SELECT` บน `dime` → อ่านได้ เขียนไม่ได้
   - migration สร้างด้วย `CREATE SCHEMA IF NOT EXISTS dime` · ใน SQL เขียนชื่อเต็ม `dime.<table>` ไม่พึ่ง `search_path`
 
-### `raw_emails` — คอลัมน์ที่ต้องมี (ร่าง, DDL ยังไม่เขียน)
+### `raw_emails` — คอลัมน์ (migration 001)
 
 | คอลัมน์ | ใช้ทำอะไร |
 |---|---|
@@ -76,15 +77,16 @@ raw_emails  (1) ──────< (0..n)  transactions
 | `fetched_at` | เวลาที่ pipeline ดึงมา |
 | `parse_status` | สถานะ (ดูข้อ 5) |
 | `parse_error` | **รหัส**สาเหตุที่พัง เช่น `wrong_password` · ห้ามใส่ข้อความที่ดึงจาก PDF |
-| `parsed_at` | เวลาที่ parse สำเร็จ |
+| `parsed_at` | เวลาที่ประมวลผลรอบล่าสุดจบ · ตั้งทุกครั้งที่ออกจาก `pending` ทั้งสำเร็จและล้ม |
 
 **ตัดออกโดยตั้งใจ:** `body`, `pdf_attachment`, header อื่น (`To:`, `Received:` ฯลฯ) — ดูข้อ 11
 
-- **ทำไมมีทั้ง `id` และ `message_id` (ตัดสินใจ 7 ธ.ค.)**: `id` สั้น query ง่าย และ foreign key ใน `transactions` เล็กกว่าการอ้างอิงด้วยสตริง · แต่ `id` เป็นแค่เลขภายใน DB ล้าง DB แล้วดึงใหม่จะได้เลขใหม่ → การกันซ้ำและการดึงต้นฉบับซ้ำต้องใช้ `message_id` เสมอ (`ON CONFLICT (message_id)` ไม่ใช่ `(id)`)
+- **ทำไมมีทั้ง `id` และ `message_id`**: `id` สั้น query ง่าย และ foreign key ใน `transactions` เล็กกว่าการอ้างอิงด้วยสตริง · แต่ `id` เป็นแค่เลขภายใน DB ล้าง DB แล้วดึงใหม่จะได้เลขใหม่ → การกันซ้ำและการดึงต้นฉบับซ้ำต้องใช้ `message_id` เสมอ (`ON CONFLICT (message_id)` ไม่ใช่ `(id)`)
   - ใช้ `IDENTITY` แทน `SERIAL` เพราะเป็นมาตรฐาน SQL · `ALWAYS` กันการใส่ `id` เองโดยไม่ตั้งใจ
   - `id` **กระโดดได้** (เช่น 1, 2, 3, 47): `INSERT ... ON CONFLICT DO NOTHING` ที่ชนแถวเดิมก็ใช้เลขจาก sequence ไปแล้ว เป็นพฤติกรรมปกติของ Postgres · ห้ามใช้ `id` นับจำนวนอีเมล
 - ไม่เก็บ `attachmentId` ของ Gmail เป็นตัวอ้างอิงถาวร เพราะ ID นี้อาจไม่คงที่ระหว่างการเรียก API แต่ละครั้ง → ตอนดึงซ้ำให้ดึง message แล้วหา part จาก `attachment_filename` + เทียบ `attachment_sha256`
-- ยังต้องตัดสินใจตอนเขียน DDL: 1 อีเมลมี PDF ได้กี่ไฟล์ (ถ้ามากกว่า 1 → แยกตาราง attachment) · `parse_status` ใช้ enum หรือ `TEXT` + `CHECK` · บังคับด้วย `CHECK` ไหมว่า `failed` ต้องมี `parse_error`
+- `parse_status` เป็น `TEXT` + `CHECK` จำกัด 4 ค่า (`pending`, `parsed`, `failed`, `possible_duplicate`) · ไม่ได้บังคับด้วย `CHECK` ว่า `failed` ต้องมี `parse_error` (orchestrator เป็นคนใส่)
+- 1 อีเมลมี PDF ได้กี่ไฟล์ยังเป็นคำถามเปิด (ข้อ 15) · ถ้ามากกว่า 1 ต้องแยกตาราง attachment
 
 ## 5. สถานะของอีเมล (`parse_status`)
 
@@ -124,18 +126,19 @@ pending ──► parsed
 
 - แยก 2 ชั้น: `parse_confirmation_text(text)` เป็น **pure function** (รับ `str` คืน dataclass ไม่แตะ PDF/ดิสก์/DB) · `parse_confirmation(pdf_bytes)` แค่ใช้ pdfplumber ดึงข้อความทุกหน้าแล้วส่งต่อ
 - เหตุผล: test ส่วนใหญ่ป้อนข้อความตรง ๆ ได้ ไม่ต้องสร้าง PDF ทุกเคส → เร็ว อ่านง่าย · ถ้าวันหนึ่งเปลี่ยนตัวดึงข้อความ (เช่นใช้ OCR) ตรรกะ parse ไม่ต้องแก้
-- สาเหตุที่ล้มเหลว (ลง `parse_error`): `no_text`, `no_trades`, `malformed_row`, `unknown_transaction_type`, `unsupported_currency`, `missing_summary` · รายละเอียดบอกแค่ตำแหน่ง/ชื่อช่อง ไม่มีค่าจริง
+- สาเหตุที่ล้มเหลว (ลง `parse_error`): `no_text`, `no_trades`, `malformed_row`, `unknown_transaction_type`, `unsupported_currency`, `missing_summary`, `missing_fx` · รายละเอียดบอกแค่ตำแหน่ง/ชื่อช่อง ไม่มีค่าจริง
+- **`missing_fx`**: หาบรรทัด `THB/USD = ...` หรือวันที่ของมันไม่เจอ → ล้มทั้งฉบับ (`field=tax_fx_rate` / `field=tax_fx_date`) · เหตุผล: เอกสารจริงทุกฉบับที่เห็นมีบรรทัดนี้ และการเทียบ FX (V5 ข้อ 12) เป็นข้อเดียวที่ตรวจค่า THB ของแถว BUY ได้ → FX หาย = layout น่าจะเปลี่ยน ห้ามผ่านเงียบ · validate ยังเช็ก `None` ไว้เผื่อมีคนเรียกตรง ๆ
 
 ### ดูรูปแบบข้อมูลก่อนเขียน parser (dump แบบเซนเซอร์)
 
 - parser ต้องรู้ว่า pdfplumber ดึงข้อความจาก PDF จริงออกมาเรียงแบบไหน แต่ PDF จริงมีข้อมูลส่วนตัว เอาเข้า repo ไม่ได้
 - `scripts/dump_pdf_layout.py` ปลดรหัสในหน่วยความจำ (รหัสจาก `.env` ผ่าน `load_settings()` → `decrypt_pdf`) แล้วพิมพ์ `extract_text()` / `extract_tables()` **ออกจอเท่านั้น** ไม่เขียนไฟล์
-- ตัวเลขทุกตัวกลายเป็น `9` แต่รูปแบบยังอยู่ (`9,999.99`) ส่วนหัวหน้า 1 และบรรทัดท้ายกระดาษ (มีชื่อลูกค้า) ถูกซ่อน · ชื่อที่อยู่ที่อื่นปิดอัตโนมัติไม่ได้ เจ้าของต้องอ่านทวนก่อนส่งต่อ
+- ตัวเลขทุกตัวกลายเป็น `9` แต่รูปแบบยังอยู่ (`9,999.99`) ส่วนหัวหน้า 1 และบรรทัดท้ายกระดาษ (มีชื่อลูกค้า) ถูกซ่อน · ชื่อที่อยู่ที่อื่นปิดอัตโนมัติไม่ได้ ต้องอ่านทวนก่อนส่งต่อทุกครั้ง
 - ผล dump ใช้ทำ regex ของ parser, PDF จำลอง (`tests/pdf_factory.py`) ที่หน้าตาเหมือนของจริงแต่ใช้ค่าปลอม และ test case → repo มีแค่**รูปแบบ** ไม่มี**ข้อมูล**
 
 ## 8. Load
 
-### ตาราง `transactions` (migration 002, 11 ธ.ค.)
+### ตาราง `transactions` (migration 002)
 
 - 1 แถว = 1 order · อีเมล 1 ฉบับมีได้หลาย order → `raw_email_id` เป็น foreign key ไป `raw_emails(id)` ไม่ใส่ UNIQUE
 - `source_ref` = order_id · `TEXT NOT NULL UNIQUE` · เป็นรหัส ไม่ใช่ตัวเลขที่เอาไปคำนวณ เก็บเป็น TEXT กันเลข 0 นำหน้าหาย
@@ -163,9 +166,10 @@ pending ──► parsed
 
 - ใช้ `Decimal` ใน Python และ `NUMERIC` ใน PostgreSQL · ห้าม `float` (ปัดเศษผิดกับเงินและหุ้นเศษส่วน)
 - Dime ปัดเศษทีละช่องตอนแสดงผล (คำนวณจากค่าที่ยังไม่ปัด) → ผลบวกของช่องที่ปัดแล้วอาจไม่เท่ายอดที่พิมพ์ · ตัวอย่างแรกพบว่า ค่าธรรมเนียมก่อน VAT + VAT ต่างจากค่าธรรมเนียมรวม VAT อยู่ 0.01
-- ขั้น Validate เทียบยอดแบบมี **tolerance ±0.01 ต่อสกุลเงิน** ไม่เทียบเท่ากันเป๊ะ · เก็บค่าตามที่ Dime พิมพ์ ไม่คำนวณใหม่แทน
+- ขั้น Validate เทียบยอดแบบมี tolerance ไม่เทียบเท่ากันเป๊ะ · **tolerance คิดจากจำนวนทศนิยมที่พิมพ์** ไม่ใช่ค่าคงที่ ±0.01 (รายละเอียดข้อ 12) · เก็บค่าตามที่ Dime พิมพ์ ไม่คำนวณใหม่แทน
+- สร้าง `Decimal` จากสตริงเสมอ: `Decimal(0.005)` (สร้างจาก float) ไม่เท่ากับ `Decimal("0.005")` เพราะ float เก็บ 0.005 ตรง ๆ ไม่ได้
 
-## 10. รูปแบบเอกสาร Dime (จากตัวอย่างแรก + ผล dump 9 ธ.ค.)
+## 10. รูปแบบเอกสาร Dime (จากเอกสารจริง บันทึกเฉพาะโครงสร้าง ไม่มีค่าจริง)
 
 - 2 หน้า: หน้า 1 = ส่วนหัวข้อมูลลูกค้า (ข้อมูลส่วนตัว) + ตาราง Order History · หน้า 2 = สรุปยอด (THB) + อัตราแลกเปลี่ยน + คำอธิบายรหัสรายการ + เงื่อนไข
 - ข้อมูลส่วนตัวอยู่ทั้งส่วนหัว (ชื่อ ที่อยู่ เลขบัตร เลขบัญชี เลขผู้เสียภาษี) **และส่วนท้ายกระดาษ (ชื่อลูกค้า)** → ทำตัวอย่างต้องปิดทั้งสองที่
@@ -187,7 +191,7 @@ pending ──► parsed
 - เอกสารบอกเองว่าการแลกเงินจริงทำกับธนาคารเกียรตินาคินภัทร ตามอัตราที่ธนาคารกำหนด → ต้นทุน FX จริงต้องหาจากแหล่งอื่น ไม่ใช่ PDF นี้
 - เอกสารระบุว่า **ไม่รวมค่าธรรมเนียมอื่น** (SEC, TAF, ADR, CAT, ORF, OCC) → ยอดในเอกสารอาจไม่ตรงกับเงินที่ถูกหักจริงทุกบาท
 
-### pdfplumber อ่านออกมาเป็นแบบไหน (ผล dump 9 ธ.ค.)
+### pdfplumber อ่านออกมาเป็นแบบไหน (ผล dump แบบเซนเซอร์)
 
 - **เป็นข้อความ ไม่ใช่รูปภาพ** → ไม่ต้อง OCR · ภาษาไทยดึงออกมาอ่านได้ปกติ
 - **`extract_tables()` ได้ 0 ตารางทั้งสองหน้า** (ตารางไม่มีเส้นขอบ) → parser ใช้ `extract_text()` อย่างเดียว
@@ -234,7 +238,7 @@ pending ──► parsed
 |---|---|
 | โค้ด, migration, test | `.env` (รหัส PDF, รหัส DB) |
 | `.env.example` (ค่าปลอม) | `credentials.json`, `token.json` ของ Gmail |
-| อีเมล / PDF **สังเคราะห์** ใน `tests/fixtures/` (รหัสปลอม ชื่อปลอม) | อีเมล / PDF จริง (`samples/private/`) |
+| PDF **สังเคราะห์**ที่ `tests/pdf_factory.py` สร้างในหน่วยความจำตอนรัน test (รหัสปลอม ชื่อปลอม ตัวเลขแต่งขึ้น) · อีเมลสังเคราะห์ของโหมดเดโมจะอยู่ใน `tests/fixtures/` | อีเมล / PDF จริง (`samples/private/`) |
 | เอกสารออกแบบนี้ (อธิบายรูปแบบเอกสาร ไม่มีค่าจริง) | ข้อมูลใน Postgres และไฟล์ dump |
 
 ### กันข้อมูลรั่ว (เรียงตามความสำคัญ)
@@ -246,9 +250,77 @@ pending ──► parsed
 5. **ดิสก์เข้ารหัสด้วย BitLocker** · กันกรณีเครื่องหาย · ไม่ใช้การเข้ารหัสระดับคอลัมน์ (pgcrypto) เพราะเกินจำเป็นเมื่อไม่ได้เก็บ PDF แล้ว
 6. *(เสริม)* role ใน DB ของ pipeline มีสิทธิ์แค่ตารางของตัวเอง
 
-## 12. คำถามที่ยังเปิด
+## 12. Validate
+
+- parser เช็กแค่ "อ่านออกไหม" · validate เช็ก "ตัวเลขสมเหตุสมผลไหม" · ทำไมสำคัญ: parser ที่จับผิดคอลัมน์ยังได้ตัวเลขหน้าตาปกติ ถ้าไม่ตรวจความสัมพันธ์ของตัวเลขจะไม่มีใครรู้จนข้อมูลผิดไปถึง Polyfi
+- `validate_confirmation(parsed) -> None` เป็น pure function · ผ่านคือไม่คืนอะไร · ไม่ผ่าน raise `ValidationError(reason, detail)`
+- **เจอข้อผิดแรก → ล้มทั้งฉบับ** · ไม่บันทึกแค่แถวที่ผ่าน เพราะฉบับเดียวกันมาจาก layout เดียวกัน แถวหนึ่งผิดแปลว่าแถวอื่นก็น่าสงสัย
+- `detail` บอกแค่ตำแหน่ง: `row=n field=x` / `summary field=x` / `field=tax_fx_rate` · ไม่มีค่าจริง
+
+| กฎ | ตรวจอะไร | reason |
+|---|---|---|
+| V0 | type ∈ {BUY, SEL} (ประเภทที่เห็นในเอกสารจริงแล้ว) | `unverified_type` |
+| V1 | order_id ไม่ซ้ำในฉบับ | `duplicate_order_in_document` |
+| V2 | ช่วงค่า (ค่าที่ต้อง > 0 / ≥ 0) และ FX > 0 | `invalid_amount` |
+| V3 | units × price ≈ gross_usd | `row_arithmetic_mismatch` |
+| V4 | total ตาม type ทั้งฝั่ง USD และ THB · BUY: gross + fee − wht · SEL: gross − fee − wht | `row_arithmetic_mismatch` |
+| V5 | gross_usd × FX ≈ gross_thb และ fee_usd × FX ≈ fee_thb | `fx_mismatch` |
+| V6 | Σ total_thb ของแถว BUY ≈ Total Buy · Σ ของแถว SEL ≈ Total Sell | `summary_mismatch` |
+| V7 | Total Fee (excl. VAT) − Discount ≈ Fee after discount | `summary_mismatch` |
+| V8 | Fee after discount + VAT ≈ Σ fee_thb | `summary_mismatch` |
+| V9 | Σ wht_thb ≈ Withholding Tax | `summary_mismatch` |
+
+- ความสัมพันธ์ใน V4, V6 ยืนยันกับเอกสารจริงทั้ง BUY และ SEL แล้ว
+- **ไม่เช็กวันที่** · วันที่ในตารางเป็น Settlement Date (T+1) ไม่ใช่วันที่ส่งคำสั่ง จึงไม่มีอะไรให้เทียบที่เชื่อถือได้
+
+### tolerance คิดจากทศนิยมที่พิมพ์
+
+- ค่าที่พิมพ์ในเอกสารถูกปัดมาแล้ว → ค่าจริงอยู่ห่างจากค่าที่เห็นได้ไม่เกินครึ่งหลักสุดท้าย (`half_step`: พิมพ์ 2 ทศนิยม → 0.005 · พิมพ์ 7 ทศนิยม → 0.00000005)
+- บวก/ลบ: tolerance = ผลรวม `half_step` ของทุกค่าที่เกี่ยว
+- คูณ a × b ≈ c: tolerance = |b|·h(a) + |a|·h(b) + h(c) (error propagation แบบประมาณ)
+- เหตุผลที่ไม่ใช้ ±0.01 ตายตัว: พอคูณด้วย FX (~30+) ค่าที่คลาดแค่ในหลักที่ถูกปัดของ USD ทำให้ THB คลาดได้ราว 0.17 บาท · ±0.01 จะทำให้เอกสารจริงที่ถูกต้องล้ม ส่วนค่ากว้างตายตัวก็จะปล่อยของผิดในยอดเล็ก ๆ
+
+## 13. Orchestrator: `process_email` และ `run_sweep`
+
+- ทุกขั้นก่อนหน้า "รับของ → คืนของ" ไม่เรียกขั้นถัดไปเอง · orchestrator เป็นที่เดียวที่รู้ลำดับทั้งสาย → แต่ละขั้น test แยกได้ และเปลี่ยนลำดับได้ที่เดียว
+
+### `process_email(conn, email, password) -> ProcessOutcome`
+
+- ทำอีเมล 1 ฉบับ: `insert_raw_email` → `SELECT id, parse_status ... FOR UPDATE` → ไม่ใช่ `pending` = `SKIPPED` → decrypt → parse → validate → `load_transactions` → ตั้ง `parse_status`
+- หา `id` ด้วย `SELECT ... FOR UPDATE` แทนการแก้ `insert_raw_email` ให้คืน id · `FOR UPDATE` ล็อกแถวไว้ กันสองรอบทำฉบับเดียวกันพร้อมกัน
+- `DecryptError` / `ParseError` / `ValidationError` → `failed` + รหัส (แถว `raw_emails` ยังอยู่) · `failed` ไม่ถูกลองซ้ำอัตโนมัติ รอคนตรวจแล้วรีเซ็ตเป็น `pending`
+- error จาก DB ไม่จับ ปล่อยออกไปให้ผู้เรียก
+- **ไม่ commit / rollback เอง** · test จึงเรียกโค้ดเดียวกับของจริงแล้ว rollback ทิ้งได้ · ของจริงให้ `run_sweep` commit
+
+### `run_sweep(conn, emails, password) -> SweepSummary`
+
+- วนอีเมลทีละฉบับ: `process_email` → `commit()` ทันที · ผลทุกแบบ commit รวมถึง `failed` เพราะสถานะ + รหัสคือข้อมูลที่อยากเก็บ
+- **1 DB transaction ต่ออีเมล**: ฉบับที่ 5 พัง ฉบับ 1–4 ที่ commit แล้วยังอยู่ · ไม่ใช่ commit ครั้งเดียวตอนจบ
+- exception ที่ `process_email` ไม่จับ (เช่น DB ปฏิเสธข้อมูล) → `rollback()` ฉบับนั้น → นับ `errors` → ไปฉบับถัดไป · ต้อง rollback ก่อนทำต่อ เพราะใน psycopg 3 transaction ที่พังจะทำให้ทุกคำสั่งหลังจากนั้นพังจนกว่าจะ rollback
+- `failed` ≠ `errors`: `failed` = stage ปฏิเสธ บันทึกลง DB พร้อมรหัส · `errors` = พังแบบไม่คาดคิด rollback แล้ว ไม่เหลือร่องรอยใน DB มีแค่ใน log กับตัวนับ
+- จับ `Exception` ไม่ใช่ `BaseException` → Ctrl+C (`KeyboardInterrupt`) หยุดทั้งรอบ ไม่ถูกนับเป็น error แล้ววนต่อ
+- connection ตาย / แหล่งอีเมลพัง → ปล่อยออกไป หยุดทั้งรอบ · วนต่อก็มีแต่ error · รันใหม่แล้วฉบับที่ commit ไปแล้วจะ `SKIPPED` และไปต่อจากที่ค้าง
+- ไม่เปิดและไม่ปิด connection (คนเปิดเป็นคนปิด) · ไม่รู้ว่าอีเมลมาจากไหน รับ iterable ของ `RawEmail` อะไรก็ได้ → ใช้ตัวเดียวกันได้ทั้งโหมดเดโม (`.eml`) และ Gmail
+- log แค่ `message_id` + ผลลัพธ์ หรือ `message_id` + **ชื่อ class** ของ exception · ไม่ log `str(e)` เพราะข้อความ error ของ DB อาจมีค่าจากเอกสาร · ไม่ตั้งค่า logging ใน `src/` (คำสั่งรันเป็นคนตั้ง)
+- ระวัง: ถ้าเปิด DEBUG ให้ทุก logger, pdfminer (ใน pdfplumber) จะ log ข้อความในตัว PDF ออกมา → คำสั่งรันต้องใช้ INFO หรือเปิด DEBUG เฉพาะ logger ของ package นี้
+
+## 14. Test และ CI
+
+- **ข้อมูล test สังเคราะห์ทั้งหมด**: `tests/pdf_factory.py` (`make_dime_pdf`) สร้าง PDF หน้าตาแบบ Dime ในหน่วยความจำทุกครั้งที่รัน ล็อกด้วยรหัสปลอม ตัวเลขแต่งขึ้นแต่สัมพันธ์กันแบบเอกสารจริง (validate จึงตรวจได้จริง) · บางเคสจงใจทำตัวเลขผิดเพื่อดูว่า validate จับได้ · test ของ parse/validate ส่วนใหญ่ป้อนข้อความหรือ object ตรง ๆ ไม่ต้องสร้าง PDF
+- การลองกับ PDF จริงทำบนเครื่องส่วนตัวเท่านั้น (พิมพ์แค่ OK / รหัส error) ไฟล์จริงไม่เข้า git
+- **test ที่ใช้ DB ไม่ทิ้งข้อมูลค้าง**: test ของ `process_email` / `load_*` rollback ทิ้งตอนจบ · test ของ `run_sweep` commit จริง (เพราะต้องพิสูจน์ว่า commit) จึงใช้ `message_id` ขึ้นต้น `test-sweep-` และลบทิ้งทั้งก่อนและหลังทุกเคส
+- บนเครื่องที่ไม่มี DB / ไม่มีตาราง test กลุ่มนี้ **skip** พร้อมเหตุผล ไม่ fail → คนที่ clone ไปรันได้ทันที
+- **CI (GitHub Actions)**: ทุก push สร้างเครื่องใหม่ + Postgres 16 ชั่วคราว (service container) → รัน migration ทุกไฟล์ใน `migrations/` จาก DB ว่าง → `pytest -rs` · รันบน Python 3.11 และ 3.12
+  - ได้ทดสอบ DB จริงบน CI ไม่ใช่แค่ unit test · และพิสูจน์ทุกรอบว่า migration สร้าง DB ได้จากศูนย์
+  - `-rs` แสดงเคสที่ skip พร้อมเหตุผล · บน CI ไม่ควรมีเคส skip ถ้ามีแปลว่าต่อ DB ไม่ได้
+  - user/รหัสของ DB บน CI เป็นค่าทิ้งขว้างที่อยู่แค่ใน container ของรอบนั้น ไม่ใช่ค่าใน `.env`
+  - log ของ Actions เป็นสาธารณะ → อีกเหตุผลที่โค้ดไม่ log ค่าจากเอกสาร
+
+## 15. คำถามที่ยังเปิด
 
 - รหัส PDF ของ Dime ตั้งจากอะไร
 - อีเมล 1 ฉบับมี PDF ได้กี่ไฟล์ (ตัดสินว่าต้องแยกตาราง attachment ไหม)
 - เกณฑ์เช็กซ้ำกับรายการที่กรอกเอง (symbol, ประเภท, จำนวน, วันที่) ต้องคลาดเคลื่อนได้แค่ไหน
-- ยังไม่เคยเห็นตัวอย่าง SEL / REW / EXC / EXP และหลาย order ในฉบับเดียว → รูปแบบแถวอาจต่างจาก BUY (เช่น ราคา 0 ของ REW)
+- ยังไม่เคยเห็นตัวอย่าง REW / EXC / EXP, หลาย order ในฉบับเดียว และ Discount ≠ 0 (BUY และ SEL เห็นแล้ว) → รูปแบบแถวอาจต่างออกไป (เช่น ราคา 0 ของ REW) · ตอนนี้ V0 ปฏิเสธประเภทที่ยังไม่เคยเห็น
+- order_id ซ้ำข้ามเอกสารได้ไหม (ข้อ 8 สมมติว่าไม่)
+- ยังไม่มีคำสั่งรีเซ็ต `failed` → `pending` (ตอนนี้ต้อง UPDATE เอง และต้องล้าง `parse_error` ด้วย)

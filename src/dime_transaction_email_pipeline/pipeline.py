@@ -1,4 +1,4 @@
-"""Orchestrator: runs ONE email through every stage (task: docs/tasks/06-orchestrator.md).
+"""Orchestrator: process_email runs ONE email through every stage; run_sweep loops over emails.
 
 process_email does NOT commit or roll back. The caller does: run_sweep in real use,
 the test fixture (rollback) in tests.
@@ -67,7 +67,7 @@ def process_email(conn, email: RawEmail, password: str) -> ProcessOutcome:
 
 
 # ---------------------------------------------------------------------------
-# run_sweep (task: docs/tasks/07-run-sweep.md)
+# run_sweep: one DB transaction per email (docs/design-concept.md section 13)
 # ---------------------------------------------------------------------------
 
 

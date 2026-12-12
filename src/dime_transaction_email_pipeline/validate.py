@@ -1,4 +1,4 @@
-"""Validate a ParsedConfirmation before it is loaded (task: docs/tasks/04-validate.md).
+"""Validate a ParsedConfirmation before it is loaded (docs/design-concept.md section 12).
 
 The parser only checks that every value can be READ. This module checks that the
 values MAKE SENSE together: ranges, per-row arithmetic, FX, and row totals vs the
@@ -64,7 +64,7 @@ def _close(computed: Decimal, printed: Decimal, tol: Decimal) -> bool:
 def validate_confirmation(parsed: ParsedConfirmation) -> None:
     """Return None if every check passes, else raise ValidationError for the FIRST failure.
 
-    Check order (see the task sheet for formulas and tolerances):
+    Check order (formulas and tolerances: docs/design-concept.md section 12):
       1. V0, V1 on the whole document
       2. each row in document order: V2 -> V3 -> V4 -> V5
       3. summary: V6 -> V7 -> V8 -> V9

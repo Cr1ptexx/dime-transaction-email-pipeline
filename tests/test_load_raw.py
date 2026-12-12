@@ -1,4 +1,4 @@
-"""Tests for load_raw.insert_raw_email (step 2: raw_emails).
+"""Tests for load_raw.insert_raw_email (raw_emails).
 
 Needs the Postgres from docker-compose with migrations/001 applied.
 If the DB is not reachable (e.g. in CI without a Postgres service) every test
@@ -22,7 +22,7 @@ from dotenv import load_dotenv
 from dime_transaction_email_pipeline.load_raw import RawEmail, insert_raw_email
 
 
-# --- fixtures / helpers (setup — given) ------------------------------------
+# --- fixtures / helpers --------------- ------------------------------------
 
 def _database_url() -> str | None:
     """Build the URL from POSTGRES_* only, so the tests don't need the PDF password."""

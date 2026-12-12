@@ -1,4 +1,4 @@
-"""Spec for docs/tasks/05-load.md: load_transactions (step: Load + duplicate check).
+"""Tests for load_transactions (Load + duplicate check).
 
 Needs the Postgres from docker-compose with migrations/001 AND 002 applied.
 If the DB is not reachable, or dime.transactions does not exist yet, every test
@@ -27,7 +27,7 @@ from dime_transaction_email_pipeline.load_transactions import LoadOutcome, load_
 from dime_transaction_email_pipeline.parse import ParsedConfirmation, ParsedSummary, ParsedTrade
 
 
-# --- fixtures / helpers (setup — given) ------------------------------------
+# --- fixtures / helpers --------------- ------------------------------------
 
 def _database_url() -> str | None:
     """Build the URL from POSTGRES_* only, so the tests don't need the PDF password."""
@@ -251,7 +251,7 @@ def test_possible_duplicate_inserts_nothing_from_that_document(conn):
 # --- responsibilities that are NOT load's -----------------------------------
 
 def test_does_not_change_the_raw_email_status(conn):
-    # Setting parse_status is the orchestrator's job (task 06).
+    # Setting parse_status is the orchestrator's job (process_email).
     email_id = new_raw_email(conn)
     load_transactions(conn, email_id, make_doc(BUY))
     with conn.cursor() as cur:

@@ -1,4 +1,4 @@
-"""Load parsed trades into dime.transactions (task: docs/tasks/05-load.md)."""
+"""Load parsed trades into dime.transactions with a duplicate check (docs/design-concept.md section 8)."""
 
 from __future__ import annotations
 
