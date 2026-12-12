@@ -238,7 +238,7 @@ pending ──► parsed
 |---|---|
 | โค้ด, migration, test | `.env` (รหัส PDF, รหัส DB) |
 | `.env.example` (ค่าปลอม) | `credentials.json`, `token.json` ของ Gmail |
-| PDF **สังเคราะห์**ที่ `tests/pdf_factory.py` สร้างในหน่วยความจำตอนรัน test (รหัสปลอม ชื่อปลอม ตัวเลขแต่งขึ้น) · อีเมลสังเคราะห์ของโหมดเดโมจะอยู่ใน `tests/fixtures/` | อีเมล / PDF จริง (`samples/private/`) |
+| PDF **สังเคราะห์**ที่ `tests/pdf_factory.py` สร้างในหน่วยความจำตอนรัน test (รหัสปลอม ชื่อปลอม ตัวเลขแต่งขึ้น) · อีเมลสังเคราะห์ของโหมดเดโมอยู่ใน `tests/fixtures/demo/` (ข้อ 16) | อีเมล / PDF จริง (`samples/private/`) |
 | เอกสารออกแบบนี้ (อธิบายรูปแบบเอกสาร ไม่มีค่าจริง) | ข้อมูลใน Postgres และไฟล์ dump |
 
 ### กันข้อมูลรั่ว (เรียงตามความสำคัญ)
@@ -324,3 +324,26 @@ pending ──► parsed
 - ยังไม่เคยเห็นตัวอย่าง REW / EXC / EXP, หลาย order ในฉบับเดียว และ Discount ≠ 0 (BUY และ SEL เห็นแล้ว) → รูปแบบแถวอาจต่างออกไป (เช่น ราคา 0 ของ REW) · ตอนนี้ V0 ปฏิเสธประเภทที่ยังไม่เคยเห็น
 - order_id ซ้ำข้ามเอกสารได้ไหม (ข้อ 8 สมมติว่าไม่)
 - ยังไม่มีคำสั่งรีเซ็ต `failed` → `pending` (ตอนนี้ต้อง UPDATE เอง และต้องล้าง `parse_error` ด้วย)
+
+## 16. โหมดเดโม (`.eml` สังเคราะห์)
+
+- จุดประสงค์: คนที่ clone repo รัน pipeline ได้ครบทุกขั้นโดยไม่ต้องมีบัญชี Gmail รหัส PDF จริง หรือเอกสารจริง · `python scripts/run_demo.py`
+- **แหล่งอีเมลเสียบเปลี่ยนได้**: `eml_source.iter_eml_dir(folder)` อ่านไฟล์ `.eml` แล้วคืน `RawEmail` ทีละฉบับ (lazy) → ส่งเข้า `run_sweep` ตัวเดียวกับที่ Gmail จะใช้ · orchestrator และทุก stage ไม่รู้ว่าอีเมลมาจากไหน · ตาราง `raw_emails` จึงไม่มีคอลัมน์ `source`
+- `read_eml`: `message_id` = header `Message-ID` ตัด `<>` (ไม่มี → `EmlError`) · `.eml` ไม่มี thread id ของ Gmail → ใช้ id แรกใน `References` ถ้าไม่มีใช้ `message_id` · ต้องมี PDF แนบ**พอดี 1 ไฟล์** ไม่งั้น `EmlError` (`no_pdf_attachment` / `multiple_pdf_attachments`)
+  - `EmlError` ไม่ถูกจับใน `run_sweep` → หยุดทั้งรอบ ตามกติกาข้อ 13 ว่าแหล่งอีเมลพังให้หยุด · ข้อความ error มีแค่ชื่อไฟล์ ไม่มีเนื้อหา
+- อีเมลเดโม 5 ฉบับใน `tests/fixtures/demo/` สร้างจาก `scripts/make_demo_emls.py` (ใช้ `make_dime_pdf` ของ `tests/pdf_factory.py`) · แต่ละฉบับพาไปคนละทาง:
+
+| ไฟล์ | ผลที่ต้องได้ | พิสูจน์อะไร |
+|---|---|---|
+| `01-buy` | `parsed` | ทางปกติ BUY |
+| `02-sell` | `parsed` | สูตร SEL (gross − fee − wht) + Total Sell |
+| `03-wrong-password` | `failed` `wrong_password` | decrypt พัง → บันทึกสถานะ ไม่ข้ามเงียบ |
+| `04-bad-arithmetic` | `failed` `row_arithmetic_mismatch row=1 field=total_thb` | validate จับตัวเลขไม่สัมพันธ์ |
+| `05-duplicate-order` | `possible_duplicate` | order เดียวกับ `01-buy` มาจากอีเมลอื่น → ไม่ insert ไม่ลบ |
+
+- รันซ้ำ → ทุกฉบับ `skipped` ตารางไม่เปลี่ยน (idempotent) · `--reset` ลบแถว `demo-%` แล้วเริ่มใหม่
+- ไฟล์ `.eml` commit ไว้ใน repo (ไม่สร้างใหม่ทุกครั้ง) เพื่อให้เห็นว่า input ของเดโมหน้าตาเป็นอย่างไร · การเข้ารหัส PDF ใช้ salt สุ่ม สร้างใหม่ไบต์จึงเปลี่ยนแต่เนื้อหาเหมือนเดิม
+- ข้อมูลปลอมทั้งหมด: โดเมน `example.invalid` (สงวนไว้ ส่งอีเมลจริงไม่ได้) · ชื่อลูกค้า/บัญชีปลอม · รหัส PDF ปลอมเดียวกับ test · header `X-Demo-Expected` บอกผลที่คาดไว้ในตัวไฟล์
+- `run_demo.py` ต้องการแค่ `POSTGRES_*` ไม่ต้องใช้ `DIME_PDF_PASSWORD` · ตั้ง log INFO เฉพาะ logger ของ package (pdfminer ที่ DEBUG จะพิมพ์ข้อความใน PDF) · แสดงแค่ `message_id` สถานะ รหัส error และจำนวนรายการ ไม่แสดงตัวเลขเงิน
+- test: `tests/test_demo.py` ตรวจ `read_eml` + ผลของแต่ละไฟล์ผ่าน decrypt → parse → validate (ไม่ใช้ DB) และรันทั้งชุดผ่าน `run_sweep` สองรอบ (ใช้ DB) · test กลุ่ม DB ลบแถว `demo-%` ก่อน/หลัง → รัน pytest แล้วผลเดโมที่รันเองไว้จะหายด้วย
+- CI รันเดโมสองรอบหลัง `pytest` → พิสูจน์ทุก push ว่าตัวอย่างใน README ยังใช้ได้จริง

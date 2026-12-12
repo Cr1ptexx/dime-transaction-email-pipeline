@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 420" width="1060" height="420" role="img" aria-labelledby="t d" xmlns:c2pa="http://c2pa.org/manifest">
+  <title id="t">dime-transaction-email-pipeline architecture</title>
+  <desc id="d">A Dime email, from synthetic .eml files today or the Gmail API later, is registered in raw_emails, then decrypted, parsed, and validated in memory, then loaded into transactions. Rejected emails get parse_status failed with an error code; suspected duplicates get possible_duplicate.</desc>
+  <defs>
+    <style>
+      text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .card { fill: #0f172a; }
+      .node { fill: #1e293b; stroke: #334155; stroke-width: 1.5; }
+      .todo { fill: #1e293b; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 5 4; }
+      .db { fill: #1e1b4b; stroke: #818cf8; stroke-width: 1.5; }
+      .title { fill: #f1f5f9; font-size: 15px; font-weight: 600; }
+      .sub { fill: #94a3b8; font-size: 12px; }
+      .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
+      .label { fill: #5eead4; font-size: 12px; font-weight: 600; letter-spacing: .4px; }
+      .note { fill: #94a3b8; font-size: 12.5px; }
+      .group { fill: #134e4a; fill-opacity: .18; stroke: #2dd4bf; stroke-opacity: .55; stroke-width: 1.2; stroke-dasharray: 6 5; }
+      .flow { stroke: #2dd4bf; stroke-width: 2.2; fill: none; stroke-dasharray: 7 6; animation: march 1.1s linear infinite; }
+      .fail { stroke: #f87171; stroke-width: 1.8; fill: none; stroke-dasharray: 4 4; }
+      .dup { stroke: #fbbf24; stroke-width: 1.8; fill: none; stroke-dasharray: 4 4; }
+      .pill-fail { fill: #450a0a; stroke: #f87171; stroke-width: 1.4; }
+      .pill-dup { fill: #451a03; stroke: #fbbf24; stroke-width: 1.4; }
+      .t-fail { fill: #fecaca; font-size: 13px; }
+      .t-dup { fill: #fde68a; font-size: 13px; }
+      @keyframes march { to { stroke-dashoffset: -13; } }
+      @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+    </style>
+    <marker id="a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2dd4bf"/></marker>
+    <marker id="ar" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f87171"/></marker>
+    <marker id="ay" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#fbbf24"/></marker>
+  </defs>
+
+  <rect class="card" width="1060" height="420" rx="16"/>
+
+  <!-- legend -->
+  <g transform="translate(30 38)">
+    <line x1="0" y1="0" x2="26" y2="0" class="flow"/>
+    <text x="34" y="4" class="note">trades</text>
+    <line x1="92" y1="0" x2="118" y2="0" class="fail"/>
+    <text x="126" y="4" class="note">rejected</text>
+    <line x1="196" y1="0" x2="222" y2="0" class="dup"/>
+    <text x="230" y="4" class="note">suspected duplicate</text>
+    <rect x="370" y="-8" width="26" height="16" rx="4" class="todo"/>
+    <text x="404" y="4" class="note">not built yet</text>
+  </g>
+
+  <!-- transform group -->
+  <rect class="group" x="328" y="80" width="394" height="134" rx="14"/>
+  <text x="344" y="101" class="label">TRANSFORM · IN MEMORY ONLY</text>
+
+  <!-- nodes -->
+  <text x="85" y="101" text-anchor="middle" class="label">EMAIL SOURCE</text>
+  <rect class="node" x="30" y="112" width="110" height="46" rx="10"/>
+  <text x="85" y="132" text-anchor="middle" class="title" style="font-size:14px">.eml files</text>
+  <text x="85" y="149" text-anchor="middle" class="sub">demo, runs today</text>
+  <rect class="todo" x="30" y="168" width="110" height="46" rx="10"/>
+  <text x="85" y="188" text-anchor="middle" class="title" style="font-size:14px">Gmail API</text>
+  <text x="85" y="205" text-anchor="middle" class="sub">next</text>
+
+  <g>
+    <path class="db" d="M175 136 a60 10 0 0 1 120 0 v48 a60 10 0 0 1 -120 0 z"/>
+    <path d="M175 136 a60 10 0 0 0 120 0" fill="none" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="235" y="160" text-anchor="middle" class="title mono" style="font-size:14px">raw_emails</text>
+    <text x="235" y="178" text-anchor="middle" class="sub">metadata + SHA-256</text>
+  </g>
+
+  <rect class="node" x="345" y="120" width="110" height="64" rx="10"/>
+  <text x="400" y="148" text-anchor="middle" class="title">Decrypt</text>
+  <text x="400" y="168" text-anchor="middle" class="sub">pikepdf</text>
+
+  <rect class="node" x="470" y="120" width="110" height="64" rx="10"/>
+  <text x="525" y="148" text-anchor="middle" class="title">Parse</text>
+  <text x="525" y="168" text-anchor="middle" class="sub">pdfplumber</text>
+
+  <rect class="node" x="595" y="120" width="110" height="64" rx="10"/>
+  <text x="650" y="148" text-anchor="middle" class="title">Validate</text>
+  <text x="650" y="168" text-anchor="middle" class="sub">10 rules, V0–V9</text>
+
+  <rect class="node" x="755" y="120" width="125" height="64" rx="10"/>
+  <text x="817" y="148" text-anchor="middle" class="title">Load</text>
+  <text x="817" y="168" text-anchor="middle" class="sub">dedupe check</text>
+
+  <g>
+    <path class="db" d="M905 136 a62 10 0 0 1 124 0 v48 a62 10 0 0 1 -124 0 z"/>
+    <path d="M905 136 a62 10 0 0 0 124 0" fill="none" stroke="#818cf8" stroke-width="1.5"/>
+    <text x="967" y="160" text-anchor="middle" class="title mono" style="font-size:14px">transactions</text>
+    <text x="967" y="178" text-anchor="middle" class="sub">NUMERIC, no PII</text>
+  </g>
+  <text x="967" y="212" text-anchor="middle" class="note">read by Polyfi</text>
+
+  <!-- happy path -->
+  <path class="flow" d="M140 135 C158 135 155 152 172 152" marker-end="url(#a)"/>
+  <path class="fail" style="stroke:#64748b" d="M140 191 C158 191 155 160 172 158"/>
+  <line class="flow" x1="295" y1="152" x2="342" y2="152" marker-end="url(#a)"/>
+  <line class="flow" x1="455" y1="152" x2="467" y2="152" marker-end="url(#a)"/>
+  <line class="flow" x1="580" y1="152" x2="592" y2="152" marker-end="url(#a)"/>
+  <line class="flow" x1="705" y1="152" x2="752" y2="152" marker-end="url(#a)"/>
+  <line class="flow" x1="880" y1="152" x2="902" y2="152" marker-end="url(#a)"/>
+
+  <!-- error paths -->
+  <path class="fail" d="M400 184 V284" marker-end="url(#ar)"/>
+  <path class="fail" d="M525 184 V284" marker-end="url(#ar)"/>
+  <path class="fail" d="M650 184 V284" marker-end="url(#ar)"/>
+  <rect class="pill-fail" x="345" y="288" width="360" height="40" rx="20"/>
+  <text x="525" y="313" text-anchor="middle" class="t-fail"><tspan class="mono">failed</tspan> + code, e.g. <tspan class="mono">fx_mismatch row=2</tspan></text>
+
+  <path class="dup" d="M817 184 V284" marker-end="url(#ay)"/>
+  <rect class="pill-dup" x="737" y="288" width="292" height="40" rx="20"/>
+  <text x="883" y="313" text-anchor="middle" class="t-dup"><tspan class="mono">possible_duplicate</tspan> · human review</text>
+
+  <!-- footer -->
+  <line x1="30" y1="358" x2="1030" y2="358" stroke="#1e293b" stroke-width="1"/>
+  <text x="30" y="388" class="note">Register first (ELT): every email gets a row before it's transformed.</text>
+  <text x="1030" y="388" text-anchor="end" class="note">One DB transaction per email · same result on every rerun</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTpjNDhhYWU4Zi1kNzE4LTQ4ZWMtODMxOS0xZjlmZDBhMDcyMjQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaM1MZupLqeA0KKUN/jOaoswAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjODIwMTIzOS1lYzBjLTRhMTctOTUyMi1iOTc5ZWYyZWE2MzhscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoKr6QbKdb5wfeky0JS67+xAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggBs7xr9WGvgEirXz1pNJ61qzme0fBGjpe4ZWdZgYOvBykZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaAnAri2XB4Gb8Jtdt7/FAeUAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYILNJhRyLt9IXBm+kuAMeoyM3ZlScmfJQmABXMiI6Vd5PZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRxZZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmM0OGFhZThmLWQ3MTgtNDhlYy04MzE5LTFmOWZkMGEwNzIyNC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjE0MzRlZjdlLWRlYjctNGYyNi05YmVlLTcxOTIyN2NjNTY3M3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAGzvGv1Ya+ASKtfPWk0nrWrOZ7R8EaOl7hlZ1mBg68HKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggELu2zu78PN0k6IhJ6ZXND0wow3whoj/k5a0Vi4UMg2qiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggfZ987RqP+41aMyOtlUvWqbMuydWHGexQ81KU0RVggE50Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQEUWls4kQtEXbe0IzjbYzTFKKIzHMln0Yi4PNFwpqTuXSkDMhbxu2j538BwyrLzcTfV63Fom/geerxr4wl1ek68=</c2pa:manifest></metadata></svg>
