@@ -6,6 +6,9 @@ the test fixture (rollback) in tests.
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Iterable
+from dataclasses import dataclass
 from enum import Enum
 
 from dime_transaction_email_pipeline.decrypt import DecryptError, decrypt_pdf
@@ -13,6 +16,8 @@ from dime_transaction_email_pipeline.load_raw import RawEmail, insert_raw_email
 from dime_transaction_email_pipeline.load_transactions import LoadOutcome, load_transactions
 from dime_transaction_email_pipeline.parse import ParseError, parse_confirmation
 from dime_transaction_email_pipeline.validate import ValidationError, validate_confirmation
+
+logger = logging.getLogger(__name__)
 
 
 class ProcessOutcome(str, Enum):
@@ -59,3 +64,46 @@ def process_email(conn, email: RawEmail, password: str) -> ProcessOutcome:
         return ProcessOutcome.POSSIBLE_DUPLICATE
     _mark(conn, raw_email_id, "parsed",None)
     return ProcessOutcome.PARSED
+
+
+# ---------------------------------------------------------------------------
+# run_sweep (task: docs/tasks/07-run-sweep.md)
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SweepSummary:
+    parsed: int = 0
+    failed: int = 0
+    possible_duplicate: int = 0
+    skipped: int = 0
+    errors: int = 0        # exception process_email did not catch -> rolled back, nothing left in DB
+
+
+def run_sweep(conn, emails: Iterable[RawEmail], password: str) -> SweepSummary:
+    """Run every email through process_email: 1 DB transaction per email.
+
+    Does not open or close conn. Commits after EACH email (FAILED included).
+    """
+    summary = SweepSummary()
+
+    for email in emails:
+        try:
+            outcome = process_email(conn, email, password)
+            conn.commit()
+        except Exception as e:
+            conn.rollback()
+            summary.errors += 1
+            logger.error("%s -> error %s", email.message_id, type(e).__name__)
+        else:
+            if outcome == ProcessOutcome.PARSED:
+                summary.parsed += 1
+            elif outcome == ProcessOutcome.FAILED:
+                summary.failed += 1
+            elif outcome == ProcessOutcome.POSSIBLE_DUPLICATE:
+                summary.possible_duplicate +=1
+            elif outcome == ProcessOutcome.SKIPPED:
+                summary.skipped += 1
+            logger.info("%s -> %s", email.message_id, outcome.value)
+
+    return summary
