@@ -55,3 +55,10 @@ jobs:
 
       # -rs lists every skipped test with its reason: with Postgres up, none should skip
       - run: pytest -rs
+
+      # The README's demo, end to end: 5 synthetic .eml files -> Postgres.
+      # Second run must skip everything (idempotent). Exits non-zero on any error.
+      - name: Run demo (synthetic emails, twice)
+        run: |
+          python scripts/run_demo.py --reset
+          python scripts/run_demo.py
