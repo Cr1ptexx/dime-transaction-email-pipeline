@@ -11,6 +11,31 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
+
+    # Throwaway Postgres for the DB tests. These credentials exist only inside
+    # this CI job's container; they are not the real .env values.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: dime_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d dime_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: dime_ci
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,4 +43,15 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: pip install -e ".[dev]"
-      - run: pytest
+
+      - name: Apply migrations
+        env:
+          PGPASSWORD: ci
+        run: |
+          for f in migrations/*.sql; do
+            echo "applying $f"
+            psql -h localhost -U ci -d dime_ci -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      # -rs lists every skipped test with its reason: with Postgres up, none should skip
+      - run: pytest -rs
