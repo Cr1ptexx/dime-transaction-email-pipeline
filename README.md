@@ -35,12 +35,12 @@ email can't take the rest of the batch down.
 
 ```mermaid
 stateDiagram-v2
-    direction LR
-    [*] --> pending: email registered
-    pending --> parsed: every stage passes
-    pending --> failed: decrypt, parse, or validate rejects it
-    pending --> possible_duplicate: a trade belongs to another email
-    failed --> pending: manual reset after review
+    direction TB
+    [*] --> pending: registered
+    pending --> parsed: all stages pass
+    pending --> failed: rejected
+    pending --> possible_duplicate: duplicate trade
+    failed --> pending: manual reset
 ```
 
 Every rejection stores a short code with a location, such as `fx_mismatch row=2 field=gross_thb`.
@@ -191,7 +191,6 @@ This repo shows the design and the code, never the data.
 - Only BUY and SEL documents have been tested. Other types (REW, EXC, EXP), several orders in one
   document, and a non-zero discount haven't been seen yet. V0 rejects unseen types instead of
   guessing.
-- The pipeline assumes Dime's `order_id` is unique across documents. This isn't confirmed yet.
 - THB amounts use the Bank of Thailand rate printed for tax purposes, not the rate actually paid.
   Polyfi needs the real FX cost from another source.
 - There's no command yet to reset `failed` to `pending`. For now, it's a manual `UPDATE`.
