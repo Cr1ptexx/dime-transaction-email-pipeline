@@ -59,7 +59,7 @@ raw_emails  (1) ──────< (0..n)  transactions
 - **ตารางทั้งหมดอยู่ใน schema `dime`** เช่น `dime.raw_emails`, `dime.transactions` · เหตุผล:
   - กันชื่อชนเมื่ออยู่ DB เดียวกับ Polyfi (Polyfi อาจมี `transactions` ของตัวเอง)
   - เห็นชัดว่าตารางไหนเป็นของ pipeline
-  - คุมสิทธิ์ตามสัญญาได้: Polyfi ได้แค่ `USAGE` + `SELECT` บน `dime` → อ่านได้ เขียนไม่ได้
+  - คุมสิทธิ์ตามสัญญาได้: Polyfi ได้แค่ `USAGE` + `SELECT` บน `dime` → อ่านได้ เขียนไม่ได้ (migration 003 · ข้อ 17)
   - migration สร้างด้วย `CREATE SCHEMA IF NOT EXISTS dime` · ใน SQL เขียนชื่อเต็ม `dime.<table>` ไม่พึ่ง `search_path`
 
 ### `raw_emails` — คอลัมน์ (migration 001)
@@ -345,3 +345,26 @@ pending ──► parsed
 - `run_demo.py` ต้องการแค่ `POSTGRES_*` ไม่ต้องใช้ `DIME_PDF_PASSWORD` · ตั้ง log INFO เฉพาะ logger ของ package (pdfminer ที่ DEBUG จะพิมพ์ข้อความใน PDF) · แสดงแค่ `message_id` สถานะ รหัส error และจำนวนรายการ ไม่แสดงตัวเลขเงิน
 - test: `tests/test_demo.py` ตรวจ `read_eml` + ผลของแต่ละไฟล์ผ่าน decrypt → parse → validate (ไม่ใช้ DB) และรันทั้งชุดผ่าน `run_sweep` สองรอบ (ใช้ DB) · test กลุ่ม DB ลบแถว `demo-%` ก่อน/หลัง → รัน pytest แล้วผลเดโมที่รันเองไว้จะหายด้วย
 - CI รันเดโมสองรอบหลัง `pytest` → พิสูจน์ทุก push ว่าตัวอย่างใน README ยังใช้ได้จริง
+
+## 17. สิทธิ์ของ Polyfi (migration 003)
+
+- **เป้าหมาย: Polyfi อ่าน `dime` ได้อย่างเดียว** ไม่ใช่แค่ "ให้อ่านได้" · ถ้าต่อ DB ด้วย `POSTGRES_USER` ตัวเดียวกับ pipeline ก็อ่านได้อยู่แล้ว แต่ user นั้นเป็นเจ้าของตาราง ทำได้ทุกอย่างรวม `UPDATE` / `DELETE` / `DROP` → ให้สิทธิ์เท่าที่งานต้องใช้ (least privilege)
+- เหตุผล:
+  - **กันบั๊ก**: โค้ดของ Polyfi ที่เผลอ `UPDATE` / `DELETE` ใส่ `dime.transactions` ถูก DB ปฏิเสธทันที · กติกา "`possible_duplicate` ห้ามลบเอง" จึงถูกบังคับจริง ไม่ได้พึ่งความระวังของโค้ด
+  - **จำกัดความเสียหายถ้าโดนเจาะ**: Polyfi เป็นเว็บแอป เปิดรับคนภายนอกมากกว่า pipeline · ถ้ารหัส DB ของ Polyfi หลุด คนร้ายอ่านได้อย่างเดียว แก้หรือลบข้อมูลไม่ได้
+  - **"schema คือสัญญา" ถูกบังคับด้วย DB**: pipeline เป็นฝ่ายเขียน Polyfi เป็นฝ่ายอ่าน
+- **แยก role กลุ่มออกจาก user ที่ล็อกอิน**:
+
+| role | ล็อกอิน | อยู่ที่ไหน | หน้าที่ |
+|---|---|---|---|
+| `polyfi_reader` | ไม่ได้ (`NOLOGIN`) | migration 003 | กลุ่มสิทธิ์: `USAGE` บน `dime` + `SELECT` ทุกตาราง |
+| `polyfi_app` | ได้ | สร้างมือครั้งเดียว ตามขั้นตอนของ repo Polyfi | user ที่ Polyfi ใช้ต่อ DB · ได้สิทธิ์จาก `IN ROLE polyfi_reader` |
+
+  - migration ไม่มีรหัสผ่านเลย จึง commit ขึ้น GitHub ได้ · รหัสของ `polyfi_app` อยู่ใน `.env` ของ Polyfi เท่านั้น
+  - เปลี่ยนรหัสหรือเพิ่มผู้อ่านคนใหม่ (เช่น สคริปต์วิเคราะห์) = สร้าง user แล้ว `GRANT polyfi_reader TO ...` ไม่ต้องแก้สิทธิ์ของตาราง
+  - ใน Postgres "user" กับ "role" คือ `ROLE` เหมือนกัน ต่างแค่ `LOGIN` / `NOLOGIN`
+- **รันซ้ำได้**: `CREATE ROLE` ไม่มี `IF NOT EXISTS` → ห่อด้วย `DO` block เช็ก `pg_roles` ก่อน · `GRANT` ที่ซ้ำไม่ error อยู่แล้ว
+- **ตารางในอนาคต**: `GRANT SELECT ON ALL TABLES` มีผลแค่ตารางที่มีอยู่ตอนรัน · `ALTER DEFAULT PRIVILEGES IN SCHEMA dime GRANT SELECT ON TABLES` ทำให้ตารางที่สร้างทีหลังได้สิทธิ์อ่านอัตโนมัติ
+  - มีผลเฉพาะตารางที่ **role ที่รันคำสั่งนี้** สร้าง → ทุก migration ต้องรันด้วย `POSTGRES_USER` ตัวเดียวกัน
+- ลำดับไฟล์สำคัญ: 003 ต้องรันหลัง 001/002 เพราะต้องมี schema และตารางก่อน · CI รัน `migrations/*.sql` เรียงตามชื่อไฟล์ จึงไม่ต้องแก้ CI
+- ข้อมูลของ Polyfi เอง (รายการที่กรอกเอง, ค่าตั้งค่า) ให้อยู่ใน schema แยกที่ Polyfi เป็นเจ้าของ · `dime` อ่านอย่างเดียวตามเดิม
